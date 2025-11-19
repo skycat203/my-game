@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧锤子敲地鼠</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #6a89cc 0%, #4a69bd 100%);
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .game-container {
+            width: 95%;
+            height: 95%;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .header {
+            padding: 10px 20px;
+            text-align: center;
+            background: #34495e;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .timer {
+            font-size: 1.5em;
+            color: #f1c40f;
+            font-weight: bold;
+            flex: 1;
+            text-align: left;
+        }
+        
+        .game-title {
+            font-size: 1.8em;
+            font-weight: bold;
+            flex: 1;
+            text-align: center;
+        }
+        
+        .round-info {
+            font-size: 1.2em;
+            color: #f1c40f;
+            flex: 1;
+            text-align: right;
+        }
+        
+        /* 音频控制区域样式 - 已移动到右下角 */
+        .audio-controls {
+            display: flex;
+            align-items: center;
+            background: rgba(52, 73, 94, 0.8);
+            padding: 5px 10px;
+            border-radius: 20px;
+            margin-left: 10px;
+        }
+        
+        .audio-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            margin-left: 5px;
+            transition: all 0.3s;
+        }
+        
+        .audio-btn:hover {
+            background: #2980b9;
+        }
+        
+        .audio-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        
+        .audio-status {
+            font-size: 0.8em;
+            margin-left: 5px;
+            color: #f1c40f;
+        }
+        
+        .players-container {
+            display: flex;
+            flex: 1;
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        .player-area {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .player1, .player4, .player7 { border-top: 5px solid #e74c3c; }
+        .player2, .player5, .player8 { border-top: 5px solid #2ecc71; }
+        .player3, .player6, .player9 { border-top: 5px solid #f39c12; }
+        
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .player-name {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+        
+        .player1 .player-name, .player4 .player-name, .player7 .player-name { color: #e74c3c; }
+        .player2 .player-name, .player5 .player-name, .player8 .player-name { color: #2ecc71; }
+        .player3 .player-name, .player6 .player-name, .player9 .player-name { color: #f39c12; }
+        
+        .player-score {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .target-coord {
+            font-size: 1.5em;
+            background: #34495e;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 4px;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 250px;
+            height: 250px;
+            padding: 6px;
+            border-radius: 8px;
+            border: 2px solid #ffb38a;
+        }
+        
+        .grid-cell {
+            background: #ffebd6;
+            border: 1px solid #ffb38a;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .grid-cell:hover {
+            background: #ffd8b8;
+            transform: scale(1.05);
+        }
+        
+        .mole {
+            width: 80%;
+            height: 80%;
+            position: absolute;
+            display: none;
+            cursor: pointer;
+            animation: popUp 0.3s ease-out;
+        }
+        
+        .mole.show {
+            display: block;
+        }
+        
+        @keyframes popUp {
+            0% { transform: scale(0); }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .score-animation {
+            position: absolute;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #27ae60;
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-40px);
+                opacity: 0;
+            }
+        }
+        
+        .x-animation {
+            position: absolute;
+            font-size: 2em;
+            font-weight: bold;
+            color: #e74c3c;
+            animation: shake 0.5s ease-out forwards;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        @keyframes shake {
+            0% { transform: scale(0) rotate(0deg); }
+            50% { transform: scale(1.2) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        
+        .footer {
+            padding: 10px;
+            text-align: center;
+            background: #ecf0f1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .control-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .control-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        .control-btn:active {
+            transform: translateY(1px);
+        }
+        
+        .control-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* 排名面板样式 */
+        .ranking-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .ranking-content {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .ranking-title {
+            font-size: 2em;
+            color: #e74c3c;
+            margin-bottom: 20px;
+        }
+        
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 1.2em;
+        }
+        
+        .rank-1 { 
+            background: linear-gradient(45deg, #FFD700, #FFEC8B); 
+            border: 2px solid #FFD700; 
+        }
+        .rank-2 { 
+            background: linear-gradient(45deg, #C0C0C0, #E8E8E8); 
+            border: 2px solid #C0C0C0; 
+        }
+        .rank-3 { 
+            background: linear-gradient(45deg, #CD7F32, #E8B886); 
+            border: 2px solid #CD7F32; 
+        }
+        
+        .rank-number {
+            font-size: 1.4em;
+            font-weight: bold;
+            width: 40px;
+        }
+        
+        .player-info {
+            flex: 1;
+            text-align: left;
+            margin-left: 15px;
+        }
+        
+        .player-score-final {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="timer">剩余时间：<span id="time">7</span>秒</div>
+            <div class="game-title">智慧锤子敲地鼠</div>
+            <div class="round-info">第<span id="round">1</span>轮 第<span id="question">1</span>/7题</div>
+        </div>
+        
+        <div class="players-container">
+            <!-- 玩家区域将通过JavaScript动态显示 -->
+        </div>
+        
+        <div class="footer">
+            <button class="control-btn" id="startBtn">开始游戏</button>
+            <button class="control-btn" id="nextRoundBtn" disabled>下一轮</button>
+            
+            <!-- 音频控制区域已移动到右下角，放在"下一轮"按钮的最右边 -->
+            <div class="audio-controls">
+                <input type="file" id="audioUpload" accept="audio/*" style="display: none">
+                <button class="audio-btn" id="uploadBtn">上传</button>
+                <button class="audio-btn" id="playBtn" disabled>播放</button>
+                <span class="audio-status" id="audioStatus">未上传</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 排名面板 -->
+    <div class="ranking-panel" id="rankingPanel">
+        <div class="ranking-content">
+            <div class="ranking-title">🎉 第<span id="roundResult">1</span>轮结束 🎉</div>
+            <div id="rankingList">
+                <!-- 排名将通过JavaScript动态生成 -->
+            </div>
+            <button class="control-btn" id="continueBtn">继续</button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏状态
+        let gameState = {
+            timeLeft: 7, // 改为7秒
+            scores: [0, 0, 0, 0, 0, 0, 0, 0, 0], // 9个玩家的分数
+            currentRound: 0,
+            currentQuestion: 0,
+            isPlaying: false,
+            timer: null,
+            currentPlayers: [1, 2, 3], // 当前轮次的玩家编号
+            correctClickOrder: [] // 记录点击正确答案的顺序
+        };
+
+        // 题目设置 - 两轮，每轮7题
+        const rounds = [
+            // 第一轮 - 玩家1,2,3
+            [
+                { x: 3, y: 5 },
+                { x: 1, y: 4 },
+                { x: 4, y: 2 },
+                { x: 2, y: 1 },
+                { x: 3, y: 2 },
+                { x: 4, y: 4 },
+                { x: 2, y: Math.floor(Math.random() * 6) + 1 } // 随机y坐标
+            ],
+            // 第二轮 - 玩家4,5,6
+            [
+                { x: 5, y: 3 },
+                { x: 2, y: 4 },
+                { x: 5, y: 3 },
+                { x: 1, y: 3 },
+                { x: 6, y: 2 },
+                { x: 4, y: 3 },
+                { x: Math.floor(Math.random() * 6) + 1, y: 5 } // 随机x坐标
+            ]
+        ];
+
+        // 题目背景颜色 - 每道题不同
+        const questionColors = [
+            '#ffd1b3', // 第一题 - 肉粉色
+            '#add8e6', // 第二题 - 淡蓝色
+            '#fffacd', // 第三题 - 淡黄色
+            '#e6e6fa', // 第四题 - 淡紫色
+            '#d4edda', // 第五题 - 淡绿色
+            '#f8d7da', // 第六题 - 淡红色
+            '#cce5ff'  // 第七题 - 淡蓝色
+        ];
+
+        // DOM元素
+        const startBtn = document.getElementById('startBtn');
+        const nextRoundBtn = document.getElementById('nextRoundBtn');
+        const continueBtn = document.getElementById('continueBtn');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const playBtn = document.getElementById('playBtn');
+        const audioUpload = document.getElementById('audioUpload');
+        const audioStatus = document.getElementById('audioStatus');
+        const playersContainer = document.querySelector('.players-container');
+
+        // 创建音频元素
+        let backgroundMusic = new Audio();
+        let isAudioLooping = false;
+        
+        // 系统内置音效
+        const correctSound = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
+        const wrongSound = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
+
+        // 初始化游戏
+        function initGame() {
+            // 设置按钮事件
+            startBtn.addEventListener('click', startGame);
+            nextRoundBtn.addEventListener('click', startNextRound);
+            continueBtn.addEventListener('click', continueGame);
+            uploadBtn.addEventListener('click', () => audioUpload.click());
+            audioUpload.addEventListener('change', handleAudioUpload);
+            playBtn.addEventListener('click', toggleAudioPlayback);
+            
+            // 初始状态
+            resetGame();
+            updatePlayerDisplay();
+        }
+
+        // 创建玩家区域
+        function createPlayerArea(playerId) {
+            const playerArea = document.createElement('div');
+            playerArea.className = `player-area player${playerId}`;
+            playerArea.id = `player${playerId}`;
+            
+            playerArea.innerHTML = `
+                <div class="player-header">
+                    <div class="player-name">玩家${playerId}</div>
+                    <div class="player-score" id="score${playerId}">0</div>
+                </div>
+                <div class="target-coord" id="target${playerId}">目标地鼠：(?,?)</div>
+                <div class="grid-container" id="grid${playerId}"></div>
+            `;
+            
+            // 创建6x6网格
+            const grid = playerArea.querySelector(`#grid${playerId}`);
+            grid.innerHTML = '';
+            
+            // 注意：这里我们按照从下到上的顺序创建行
+            // 所以第一行(索引0)是y=1，最后一行(索引5)是y=6
+            for (let row = 6; row >= 1; row--) {
+                for (let col = 1; col <= 6; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.dataset.x = col;
+                    cell.dataset.y = row;
+                    // 不显示坐标文本
+                    
+                    // 添加卡通地鼠
+                    const mole = document.createElement('div');
+                    mole.className = 'mole';
+                    // 使用SVG创建卡通地鼠头像
+                    mole.innerHTML = `
+                        <svg viewBox="0 0 100 100" width="100%" height="100%">
+                            <!-- 地鼠身体 -->
+                            <circle cx="50" cy="50" r="40" fill="#8B4513" stroke="#654321" stroke-width="2"/>
+                            <!-- 地鼠鼻子 -->
+                            <circle cx="50" cy="60" r="10" fill="#FF9999"/>
+                            <!-- 地鼠眼睛 -->
+                            <circle cx="35" cy="40" r="8" fill="white"/>
+                            <circle cx="65" cy="40" r="8" fill="white"/>
+                            <circle cx="35" cy="40" r="4" fill="black"/>
+                            <circle cx="65" cy="40" r="4" fill="black"/>
+                            <!-- 地鼠耳朵 -->
+                            <circle cx="30" cy="25" r="12" fill="#8B4513"/>
+                            <circle cx="70" cy="25" r="12" fill="#8B4513"/>
+                            <circle cx="30" cy="25" r="6" fill="#FF9999"/>
+                            <circle cx="70" cy="25" r="6" fill="#FF9999"/>
+                            <!-- 地鼠嘴巴 -->
+                            <path d="M 40 70 Q 50 80 60 70" stroke="black" stroke-width="2" fill="none"/>
+                        </svg>
+                    `;
+                    cell.appendChild(mole);
+                    
+                    // 点击事件
+                    cell.addEventListener('click', () => handleCellClick(playerId, col, row, cell));
+                    grid.appendChild(cell);
+                }
+            }
+            
+            return playerArea;
+        }
+
+        // 更新玩家显示
+        function updatePlayerDisplay() {
+            // 清空玩家容器
+            playersContainer.innerHTML = '';
+            
+            // 只显示当前轮次的玩家
+            gameState.currentPlayers.forEach(playerId => {
+                const playerArea = createPlayerArea(playerId);
+                playersContainer.appendChild(playerArea);
+            });
+        }
+
+        // 处理音频上传
+        function handleAudioUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                backgroundMusic.src = url;
+                audioStatus.textContent = '已上传';
+                playBtn.disabled = false;
+            }
+        }
+
+        // 切换音频播放状态
+        function toggleAudioPlayback() {
+            if (isAudioLooping) {
+                backgroundMusic.pause();
+                playBtn.textContent = '播放';
+                isAudioLooping = false;
+            } else {
+                backgroundMusic.loop = true;
+                backgroundMusic.play().catch(e => {
+                    console.log("音频播放失败:", e);
+                });
+                playBtn.textContent = '停止';
+                isAudioLooping = true;
+            }
+        }
+
+        // 重置游戏状态
+        function resetGame() {
+            gameState.isPlaying = false;
+            gameState.timeLeft = 7; // 改为7秒
+            gameState.currentQuestion = 0;
+            gameState.correctClickOrder = [];
+            
+            // 根据轮次设置当前玩家
+            if (gameState.currentRound === 0) {
+                gameState.currentPlayers = [1, 2, 3];
+            } else {
+                gameState.currentPlayers = [4, 5, 6];
+            }
+            
+            // 重置当前轮次玩家的分数
+            gameState.currentPlayers.forEach(playerIndex => {
+                gameState.scores[playerIndex-1] = 0;
+            });
+            
+            // 更新显示
+            document.getElementById('time').textContent = gameState.timeLeft;
+            document.getElementById('round').textContent = gameState.currentRound + 1;
+            document.getElementById('question').textContent = gameState.currentQuestion + 1;
+            
+            // 隐藏所有地鼠
+            for (let player of gameState.currentPlayers) {
+                const grid = document.getElementById(`grid${player}`);
+                if (grid) {
+                    const moles = grid.getElementsByClassName('mole');
+                    for (let mole of moles) {
+                        mole.classList.remove('show');
+                    }
+                }
+            }
+            
+            // 重置目标坐标显示
+            for (let player of gameState.currentPlayers) {
+                const target = document.getElementById(`target${player}`);
+                if (target) {
+                    target.textContent = '目标地鼠：(?,?)';
+                }
+            }
+            
+            // 按钮状态
+            startBtn.disabled = false;
+            nextRoundBtn.disabled = true;
+        }
+
+        // 开始游戏
+        function startGame() {
+            if (gameState.isPlaying) return;
+            
+            resetGame();
+            gameState.isPlaying = true;
+            
+            // 按钮状态
+            startBtn.disabled = true;
+            
+            // 显示第一题
+            showQuestion();
+            
+            // 开始计时
+            startTimer();
+        }
+
+        // 开始下一轮
+        function startNextRound() {
+            if (gameState.isPlaying) return;
+            
+            gameState.currentRound++;
+            resetGame();
+            updatePlayerDisplay();
+            
+            // 按钮状态
+            nextRoundBtn.disabled = true;
+            
+            // 开始游戏
+            startGame();
+        }
+
+        // 继续游戏
+        function continueGame() {
+            document.getElementById('rankingPanel').style.display = 'none';
+            
+            if (gameState.currentRound < 1) {
+                // 还有下一轮
+                nextRoundBtn.disabled = false;
+            } else {
+                // 游戏完全结束
+                alert('游戏全部结束！');
+                startBtn.disabled = false;
+            }
+        }
+
+        // 开始计时器
+        function startTimer() {
+            clearInterval(gameState.timer);
+            gameState.timeLeft = 7; // 改为7秒
+            gameState.correctClickOrder = [];
+            document.getElementById('time').textContent = gameState.timeLeft;
+
+            gameState.timer = setInterval(() => {
+                gameState.timeLeft--;
+                document.getElementById('time').textContent = gameState.timeLeft;
+                
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timer);
+                    nextQuestion();
+                }
+            }, 1000);
+        }
+
+        // 显示题目
+        function showQuestion() {
+            const question = rounds[gameState.currentRound][gameState.currentQuestion];
+            
+            // 更新所有玩家的目标坐标显示
+            for (let player of gameState.currentPlayers) {
+                let coordText = `目标地鼠：(${question.x},${question.y})`;
+                // 如果是随机坐标题，显示问号
+                if (gameState.currentQuestion === 6) {
+                    if (gameState.currentRound === 0) {
+                        coordText = `目标地鼠：(2,?)`;
+                    } else if (gameState.currentRound === 1) {
+                        coordText = `目标地鼠：(?,5)`;
+                    }
+                }
+                const target = document.getElementById(`target${player}`);
+                if (target) {
+                    target.textContent = coordText;
+                }
+            }
+            
+            // 设置网格背景颜色 - 根据题目序号
+            for (let player of gameState.currentPlayers) {
+                const grid = document.getElementById(`grid${player}`);
+                if (grid) {
+                    grid.style.background = questionColors[gameState.currentQuestion];
+                }
+            }
+            
+            // 为每个玩家生成5个随机地鼠位置（包含一个正确答案）
+            const molePositions = generateMolePositions(question);
+            
+            // 在所有玩家的网格中显示5个地鼠
+            for (let player of gameState.currentPlayers) {
+                const grid = document.getElementById(`grid${player}`);
+                if (grid) {
+                    const cells = grid.getElementsByClassName('grid-cell');
+                    
+                    // 隐藏所有地鼠
+                    for (let cell of cells) {
+                        cell.querySelector('.mole').classList.remove('show');
+                    }
+                    
+                    // 在指定位置显示地鼠
+                    molePositions.forEach(pos => {
+                        for (let cell of cells) {
+                            if (parseInt(cell.dataset.x) === pos.x && 
+                                parseInt(cell.dataset.y) === pos.y) {
+                                cell.querySelector('.mole').classList.add('show');
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        // 生成5个地鼠位置（包含一个正确答案和4个随机位置）
+        function generateMolePositions(question) {
+            const positions = [];
+            
+            // 添加正确答案位置
+            positions.push({ x: question.x, y: question.y });
+            
+            // 生成4个不同的随机位置
+            while (positions.length < 5) {
+                const randomX = Math.floor(Math.random() * 6) + 1;
+                const randomY = Math.floor(Math.random() * 6) + 1;
+                
+                // 检查是否重复
+                const isDuplicate = positions.some(pos => 
+                    pos.x === randomX && pos.y === randomY);
+                
+                if (!isDuplicate) {
+                    positions.push({ x: randomX, y: randomY });
+                }
+            }
+            
+            // 随机打乱位置顺序
+            return positions.sort(() => Math.random() - 0.5);
+        }
+
+        // 处理单元格点击
+        function handleCellClick(player, x, y, cellElement) {
+            if (!gameState.isPlaying) return;
+            
+            const question = rounds[gameState.currentRound][gameState.currentQuestion];
+            const isCorrect = (x === question.x && y === question.y);
+            
+            if (isCorrect) {
+                // 检查该玩家是否已经回答正确过
+                if (gameState.correctClickOrder.includes(player)) {
+                    // 已经回答过，不再计分
+                    return;
+                }
+
+                // 将该玩家加入回答正确的顺序数组
+                gameState.correctClickOrder.push(player);
+
+                // 根据顺序计算得分
+                let score = 0;
+                switch (gameState.correctClickOrder.length) {
+                    case 1: score = 30; break;
+                    case 2: score = 20; break;
+                    case 3: score = 10; break;
+                    default: score = 0; break;
+                }
+
+                if (score > 0) {
+                    // 播放正确音效
+                    playCorrectSound();
+
+                    // 加分
+                    gameState.scores[player - 1] += score;
+                    updateScores();
+
+                    // 显示得分动画，传入分数
+                    showScoreAnimation(player, cellElement, score);
+                }
+            } else {
+                // 播放错误音效
+                playWrongSound();
+                
+                // 显示X动画
+                showXAnimation(player, cellElement);
+            }
+        }
+
+        // 播放正确音效
+        function playCorrectSound() {
+            correctSound.currentTime = 0;
+            correctSound.play().catch(e => {
+                console.log("音效播放失败:", e);
+            });
+        }
+
+        // 播放错误音效
+        function playWrongSound() {
+            wrongSound.currentTime = 0;
+            wrongSound.play().catch(e => {
+                console.log("音效播放失败:", e);
+            });
+        }
+
+        // 显示得分动画
+        function showScoreAnimation(player, element, score) {
+            const playerArea = document.getElementById(`player${player}`);
+            const rect = element.getBoundingClientRect();
+            const playerRect = playerArea.getBoundingClientRect();
+            
+            const scoreAnim = document.createElement('div');
+            scoreAnim.className = 'score-animation';
+            scoreAnim.textContent = `+${score}`;
+            scoreAnim.style.left = (rect.left - playerRect.left + rect.width / 2) + 'px';
+            scoreAnim.style.top = (rect.top - playerRect.top) + 'px';
+            
+            playerArea.appendChild(scoreAnim);
+            
+            // 动画结束后移除元素
+            setTimeout(() => {
+                playerArea.removeChild(scoreAnim);
+            }, 1000);
+        }
+
+        // 显示X动画
+        function showXAnimation(player, element) {
+            const playerArea = document.getElementById(`player${player}`);
+            const rect = element.getBoundingClientRect();
+            const playerRect = playerArea.getBoundingClientRect();
+            
+            const xAnim = document.createElement('div');
+            xAnim.className = 'x-animation';
+            xAnim.textContent = '✕';
+            xAnim.style.left = (rect.left - playerRect.left + rect.width / 2) + 'px';
+            xAnim.style.top = (rect.top - playerRect.top) + 'px';
+            
+            playerArea.appendChild(xAnim);
+            
+            // 动画结束后移除元素
+            setTimeout(() => {
+                playerArea.removeChild(xAnim);
+            }, 1000);
+        }
+
+        // 进入下一题
+        function nextQuestion() {
+            gameState.currentQuestion++;
+            
+            if (gameState.currentQuestion < rounds[gameState.currentRound].length) {
+                // 更新题目显示
+                document.getElementById('question').textContent = gameState.currentQuestion + 1;
+                
+                // 显示下一题
+                showQuestion();
+                
+                // 开始计时
+                startTimer();
+            } else {
+                // 当前轮结束
+                gameState.isPlaying = false;
+                showRoundResult();
+            }
+        }
+
+        // 显示本轮结果
+        function showRoundResult() {
+            const rankingPanel = document.getElementById('rankingPanel');
+            const rankingList = document.getElementById('rankingList');
+            const roundResult = document.getElementById('roundResult');
+            
+            // 设置轮次显示
+            roundResult.textContent = gameState.currentRound + 1;
+            
+            // 创建当前轮次玩家数据数组
+            const players = gameState.currentPlayers.map(playerIndex => {
+                return { 
+                    name: `玩家${playerIndex}`, 
+                    score: gameState.scores[playerIndex-1] 
+                };
+            });
+            
+            // 按分数排序
+            players.sort((a, b) => b.score - a.score);
+            
+            // 生成排名HTML
+            rankingList.innerHTML = '';
+            players.forEach((player, index) => {
+                const rankItem = document.createElement('div');
+                rankItem.className = `ranking-item rank-${index + 1}`;
+                
+                rankItem.innerHTML = `
+                    <div class="rank-number">${index + 1}</div>
+                    <div class="player-info">${player.name}</div>
+                    <div class="player-score-final">${player.score}分</div>
+                `;
+                
+                rankingList.appendChild(rankItem);
+            });
+            
+            // 显示排名面板
+            rankingPanel.style.display = 'flex';
+        }
+
+        // 更新分数显示
+        function updateScores() {
+            for (let player of gameState.currentPlayers) {
+                const scoreElement = document.getElementById(`score${player}`);
+                if (scoreElement) {
+                    scoreElement.textContent = gameState.scores[player-1];
+                }
+            }
+        }
+
+        // 页面加载时初始化游戏
+        window.onload = initGame;
+    </script>
+</body>
+</html>
